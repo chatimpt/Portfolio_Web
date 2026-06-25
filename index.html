@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Portfolio</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --main:#FFFFFF;
+    --sub:#F5F5F5;
+    --btn:#E0E0E0;
+    --btn-hover:#D0D0D0;
+    --btn-active:#9E9E9E;
+    --text:#333333;
+    --muted:#888888;
+    --pill-bg:#F0F0F0;
+    --pill-text:#555555;
+    --pad:10%;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:'Pretendard',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+    background:var(--main);color:var(--text);
+    -webkit-font-smoothing:antialiased;
+  }
+  img,video{max-width:100%;}
+
+  /* ---------- top navbar ---------- */
+  .navbar{
+    position:sticky;top:0;z-index:30;height:80px;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 var(--pad);background:var(--main);
+  }
+  .logo{height:48px;width:auto;cursor:pointer;display:block;}
+  .social{display:flex;align-items:center;gap:18px;}
+  .social a{color:var(--text);display:inline-flex;opacity:.85;transition:opacity .15s;}
+  .social a:hover{opacity:1;}
+  .social svg{width:24px;height:24px;}
+
+  /* ---------- content (full width, no sidebar) ---------- */
+  .content{padding:28px var(--pad) 100px;}
+  .page{display:none;}
+  .page.active{display:block;}
+
+  /* ---------- bottom floating nav ---------- */
+  .bottomnav{
+    position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+    background:#FFFFFF;border-radius:40px;
+    box-shadow:0 6px 26px rgba(0,0,0,.16);
+    display:flex;gap:8px;padding:10px 24px;z-index:40;
+  }
+  .bn-btn{
+    background:transparent;color:var(--text);border:none;border-radius:30px;
+    font-family:inherit;font-size:15px;font-weight:600;
+    padding:8px 18px;cursor:pointer;transition:background .15s,color .15s;
+  }
+  .bn-btn:hover{background:#F0F0F0;}
+  .bn-btn.active{background:#E0E0E0;color:var(--text);}
+
+  /* ---------- generic buttons ---------- */
+  .btn{
+    background:var(--btn);color:var(--text);border:none;border-radius:10px;
+    padding:10px 18px;font-family:inherit;font-weight:600;font-size:14px;
+    cursor:pointer;transition:background .15s,color .15s;box-shadow:0 1px 2px rgba(0,0,0,.06);
+  }
+  .btn:hover{background:var(--btn-hover);}
+  .btn.active{background:var(--btn-active);color:#fff;}
+  .btn:disabled{opacity:.5;cursor:default;}
+
+  /* ---------- masonry ---------- */
+  .masonry{column-width:240px;column-gap:18px;}
+  .card{
+    break-inside:avoid;-webkit-column-break-inside:avoid;margin:0 0 18px;width:100%;
+    display:inline-block;background:var(--sub);border-radius:16px;overflow:hidden;
+    cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.07);transition:box-shadow .2s,transform .2s;
+  }
+  .card:hover{box-shadow:0 8px 22px rgba(0,0,0,.13);transform:translateY(-2px);}
+  .card-media{position:relative;line-height:0;background:var(--sub);}
+  .card-media img,.card-media video{display:block;width:100%;height:auto;}
+  .card-overlay{position:absolute;inset:0;background:rgba(0,0,0,0);transition:background .3s ease;}
+  .card:hover .card-overlay{background:rgba(0,0,0,.20);}
+  .card-body{padding:12px 14px 16px;}
+  .card-title{font-weight:700;font-size:17px;line-height:1.35;color:#111;margin:0 0 6px;word-break:break-word;}
+  .card-date{font-size:13px;color:var(--muted);margin:0 0 10px;}
+  .card-tags{display:flex;flex-wrap:wrap;gap:6px;}
+  .empty-note{color:var(--muted);font-size:15px;padding:40px 0;}
+
+  .pill{
+    background:var(--pill-bg);color:var(--pill-text);border-radius:20px;
+    padding:4px 10px;font-size:12px;line-height:1.4;white-space:nowrap;
+  }
+
+  /* ---------- modal ---------- */
+  .backdrop{
+    position:fixed;inset:0;z-index:50;background:rgba(20,20,22,.45);
+    display:none;align-items:flex-start;justify-content:center;
+    padding:40px 16px;overflow-y:auto;opacity:0;transition:opacity .22s ease;
+  }
+  .backdrop.show{display:flex;opacity:1;}
+  .modal{
+    position:relative;background:var(--main);width:100%;max-width:680px;border-radius:20px;
+    box-shadow:0 24px 60px rgba(0,0,0,.32);overflow:hidden;
+    transform:scale(.94);opacity:0;
+    transition:transform .24s cubic-bezier(.2,.8,.3,1),opacity .24s ease;
+  }
+  .backdrop.show .modal{transform:scale(1);opacity:1;}
+  .modal-close{
+    position:absolute;top:14px;right:14px;z-index:5;width:38px;height:38px;border:none;border-radius:50%;
+    background:rgba(255,255,255,.9);color:var(--text);font-size:20px;line-height:1;cursor:pointer;
+    box-shadow:0 2px 8px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;
+  }
+  .modal-close:hover{background:#fff;}
+  .modal-media{line-height:0;background:#000;}
+  .modal-media img{display:block;width:100%;height:auto;}
+  .modal-media video{display:block;width:100%;height:auto;background:#000;}
+  .yt-wrap{position:relative;width:100%;padding-top:56.25%;background:#000;}
+  .yt-wrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0;}
+  .modal-body{padding:24px 28px 28px;}
+  .modal-title{font-size:24px;font-weight:800;margin:0 0 6px;word-break:break-word;}
+  .modal-author{font-size:14px;color:var(--muted);margin:0 0 2px;}
+  .modal-date{font-size:13px;color:var(--muted);margin:0 0 18px;}
+  .modal-content{font-size:15px;line-height:1.7;white-space:pre-wrap;word-break:break-word;margin:0 0 20px;}
+  .prompt-card{background:var(--sub);border-radius:14px;padding:16px 18px;margin:0 0 18px;}
+  .prompt-label{font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;margin:0 0 8px;}
+  .prompt-text{font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word;margin:0;color:#444;}
+  .modal-tags{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 20px;}
+  .modal-footer{display:flex;justify-content:flex-end;gap:10px;}
+
+  /* ---------- profile ---------- */
+  .profile-grid{display:flex;gap:40px;align-items:flex-start;flex-wrap:wrap;}
+  .profile-left{flex:0 0 40%;max-width:40%;min-width:280px;}
+  .profile-right{flex:1 1 380px;min-width:280px;}
+  .square{
+    width:100%;max-width:700px;aspect-ratio:1/1;background:var(--sub);border-radius:18px;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px;
+  }
+  .square img{width:100%;height:100%;object-fit:cover;display:block;}
+  .gap4{height:4px;}
+  .field{margin:0 0 18px;}
+  .field label{display:block;font-size:13px;font-weight:700;margin:0 0 6px;color:#555;}
+  .field input[type=text]{
+    width:100%;background:#fff;border:none;border-radius:10px;padding:12px 14px;
+    font-family:inherit;font-size:15px;color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.08);
+  }
+  .field input:focus,.field textarea:focus{outline:2px solid #cfcfcf;}
+  .resume-preview{margin:12px 0 8px;}
+  .resume-preview img{max-height:380px;width:auto;border-radius:12px;display:block;}
+  .resume-preview iframe{width:100%;height:420px;border:0;border-radius:12px;background:#fff;}
+  .link-line{font-size:13px;}
+  .link-line a{color:#555;}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;}
+  input[type=file]{display:none;}
+
+  /* ---------- create form ---------- */
+  .form{max-width:680px;}
+  .form h2{font-size:22px;font-weight:800;margin:0 0 18px;}
+  .edit-banner{display:none;background:var(--sub);border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.55;color:#555;margin:0 0 20px;}
+  .form .field textarea{
+    width:100%;background:#fff;border:none;border-radius:10px;padding:12px 14px;
+    font-family:inherit;font-size:15px;color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.08);resize:vertical;
+  }
+  .file-note{font-size:13px;color:var(--muted);margin:6px 0 0;}
+  .form-actions{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap;}
+  .inline-error{color:#b3261e;font-size:14px;margin:14px 0 0;display:none;}
+
+  .toast{
+    position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);
+    background:#333;color:#fff;padding:12px 20px;border-radius:10px;font-size:14px;
+    opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:80;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  /* ---------- footer ---------- */
+  .footer{padding:34px var(--pad) 120px;background:var(--sub);color:#777;font-size:13px;line-height:1.9;white-space:pre-line;}
+
+  @media (max-width:720px){
+    :root{--pad:5%;}
+    .profile-left,.profile-right{max-width:100%;flex:1 1 100%;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ===================== TOP NAVBAR ===================== -->
+<nav class="navbar">
+  <span class="logo" id="logoHome" title="Home" role="link" tabindex="0" aria-label="Home">
+    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" class="logo" aria-hidden="true">
+      <circle cx="50" cy="50" r="45" fill="#FFFFFF" stroke="#000000" stroke-width="9"/>
+      <text x="50" y="50" text-anchor="middle" dominant-baseline="central"
+            font-family="Impact, Haettenschweiler, 'Arial Narrow', 'Pretendard', sans-serif"
+            font-weight="900" font-size="30" letter-spacing="2" fill="#000000">KING</text>
+    </svg>
+  </span>
+  <span class="social">
+    <a id="lnkYoutube" href="#" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3V9z" fill="currentColor" stroke="none"/></svg>
+    </a>
+    <a id="lnkInstagram" href="#" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
+    </a>
+    <a id="lnkThreads" href="#" target="_blank" rel="noopener" aria-label="Threads" title="Threads">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 11.8c-.3-3-2-4.8-4.6-4.8-2.4 0-4.4 1.8-4.4 5s1.9 5.2 4.6 5.2c2 0 3.3-1.1 3.3-2.7 0-1.7-1.4-2.6-3.1-2.6-1 0-1.9.5-1.9 1.4 0 .7.6 1.1 1.3 1.1"/></svg>
+    </a>
+  </span>
+</nav>
+
+<!-- ===================== CONTENT ===================== -->
+<main class="content" id="content">
+
+  <!-- ============ PORTFOLIO ============ -->
+  <section class="page" id="page-portfolio">
+    <div class="masonry" id="masonry"></div>
+    <p class="empty-note" id="emptyNote" style="display:none;">No posts yet. Tap Create to add your first piece.</p>
+  </section>
+
+  <!-- ============ PROFILE ============ -->
+  <section class="page" id="page-profile">
+    <div class="profile-grid">
+      <div class="profile-left">
+        <div class="square" id="profileSquare"><span>No image</span></div>
+        <div class="gap4"></div>
+        <button class="btn" id="btnImageUpload">Image upload</button>
+        <input type="file" id="profileImageInput" accept=".png,.jpg,.jpeg,.webp" />
+      </div>
+      <div class="profile-right">
+        <div class="field">
+          <label>이름</label>
+          <input type="text" id="pfName" placeholder="이름" />
+        </div>
+        <div class="field">
+          <label>한 줄 소개</label>
+          <input type="text" id="pfBio" placeholder="한 줄 소개" />
+        </div>
+        <div class="field">
+          <label>관심 분야</label>
+          <input type="text" id="pfInterests" placeholder="관심 분야" />
+        </div>
+        <div class="field">
+          <label>경력</label>
+          <div class="row">
+            <button class="btn" id="btnResumeUpload">Upload resume</button>
+            <input type="file" id="resumeInput" accept=".pdf,.png,.jpg,.jpeg,.webp" />
+          </div>
+          <div class="resume-preview" id="resumePreview"></div>
+          <div class="link-line" id="resumeOpenLine"></div>
+        </div>
+        <div class="row">
+          <button class="btn active" id="btnSaveProfile">Save profile</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CREATE ============ -->
+  <section class="page" id="page-create">
+    <div class="form">
+      <h2 id="formHeading">New Post</h2>
+      <div class="edit-banner" id="editBanner">
+        Editing post. Saving will update the existing post. Choosing a new image/video replaces it; leave empty to keep current media.
+      </div>
+
+      <div class="field">
+        <label>Title</label>
+        <input type="text" id="fTitle" placeholder="Title" />
+      </div>
+      <div class="field">
+        <label>Author</label>
+        <input type="text" id="fAuthor" placeholder="Author" />
+      </div>
+      <div class="field">
+        <label>Content</label>
+        <textarea id="fContent" rows="4" placeholder="Description / content"></textarea>
+      </div>
+      <div class="field">
+        <label>Tags</label>
+        <input type="text" id="fTags" placeholder="태그를 쉼표로 구분해 입력하세요 (예: 영화, 단편, 실험)" />
+      </div>
+      <div class="field">
+        <label>Image (.png .jpg .jpeg .webp)</label>
+        <div class="row">
+          <button class="btn" id="btnImageFile">Choose image</button>
+          <span id="imageFileName" class="file-note"></span>
+        </div>
+        <input type="file" id="fImage" accept=".png,.jpg,.jpeg,.webp" />
+      </div>
+      <div class="field">
+        <label>Video — MP4 file</label>
+        <div class="row">
+          <button class="btn" id="btnVideoFile">Choose MP4</button>
+          <span id="videoFileName" class="file-note"></span>
+        </div>
+        <input type="file" id="fVideo" accept="video/mp4,.mp4" />
+        <p class="file-note" id="videoKeptNote" style="display:none;">(current video kept)</p>
+      </div>
+      <div class="field">
+        <label>Video — or paste a URL (YouTube or direct link)</label>
+        <input type="text" id="fVideoUrl" placeholder="https://youtu.be/... or https://.../clip.mp4" />
+      </div>
+      <div class="field">
+        <label>Generation Prompt</label>
+        <textarea id="fPrompt" rows="4" placeholder="The prompt used to generate this work"></textarea>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn active" id="btnSubmit">Save</button>
+        <button class="btn" id="btnCancelEdit" style="display:none;">Cancel edit</button>
+      </div>
+      <p class="inline-error" id="formError"></p>
+    </div>
+  </section>
+
+</main>
+
+<!-- ===================== BOTTOM NAV ===================== -->
+<nav class="bottomnav">
+  <button class="bn-btn" data-page="portfolio">Portfolio</button>
+  <button class="bn-btn" data-page="profile">Profile</button>
+  <button class="bn-btn" data-page="create">Create</button>
+</nav>
+
+<!-- ===================== MODAL ===================== -->
+<div class="backdrop" id="backdrop">
+  <div class="modal" id="modal">
+    <button class="modal-close" id="modalClose" aria-label="Close">&times;</button>
+    <div class="modal-media" id="modalMedia"></div>
+    <div class="modal-body">
+      <h3 class="modal-title" id="modalTitle"></h3>
+      <p class="modal-author" id="modalAuthor"></p>
+      <p class="modal-date" id="modalDate"></p>
+      <p class="modal-content" id="modalContent"></p>
+      <div class="prompt-card" id="modalPromptCard">
+        <p class="prompt-label">Generation Prompt</p>
+        <p class="prompt-text" id="modalPrompt"></p>
+      </div>
+      <div class="modal-tags" id="modalTags"></div>
+      <div class="modal-footer">
+        <button class="btn" id="modalEdit">Edit</button>
+        <button class="btn" id="modalDelete">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ===================== FOOTER ===================== -->
+<footer class="footer">(주) 내가 짱 해버릴게 | 대표 임지훈
+email: elwlahs153@gmail.com
+Instagram:@offdaframe
+Copyright @ Iamthekingnow</footer>
+
+<script>
+/* ===================== CONSTANTS ===================== */
+const VITE_SUPABASE_URL = "https://mbtbrxzaxxdnpqoasxdu.supabase.co/rest/v1/";
+const VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_H843ys0vzjNRegP9IpM-ag_Nqs3NPrE";
+const VITE_SUPABASE_STORAGE_BUCKET = "portfolio-media";
+const VITE_YOUTUBE_CHANNEL_URL = "https://www.youtube.com/";
+const VITE_INSTAGRAM_URL = "https://www.instagram.com/";
+const VITE_THREADS_URL = "https://www.threads.net/";
+const VITE_LOGO_SRC = null; /* inline SVG used, no external file */
+
+const SUPABASE_ORIGIN = VITE_SUPABASE_URL.replace(/\/rest\/v1\/?$/, "").replace(/\/+$/, "");
+const sb = window.supabase.createClient(SUPABASE_ORIGIN, VITE_SUPABASE_PUBLISHABLE_KEY);
+const BUCKET = VITE_SUPABASE_STORAGE_BUCKET;
+
+document.getElementById("lnkYoutube").href = VITE_YOUTUBE_CHANNEL_URL;
+document.getElementById("lnkInstagram").href = VITE_INSTAGRAM_URL;
+document.getElementById("lnkThreads").href = VITE_THREADS_URL;
+
+/* ===================== HELPERS ===================== */
+const $ = (id) => document.getElementById(id);
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function clean(s){ return (s == null ? "" : String(s)).trim(); }
+
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._t); t._t = setTimeout(()=>t.classList.remove("show"), 2600);
+}
+
+function parseTags(str){
+  return clean(str).split(",").map(t=>t.trim()).filter(Boolean);
+}
+
+function relTime(iso){
+  const then = new Date(iso).getTime();
+  if(!then || isNaN(then)) return "";
+  const s = Math.max(0, (Date.now() - then) / 1000);
+  const m = s/60, h = m/60, d = h/24, w = d/7, mo = d/30, y = d/365;
+  if(s < 45) return "Just now";
+  if(m < 2)  return "A minute ago";
+  if(m < 60) return Math.floor(m) + " minutes ago";
+  if(h < 2)  return "An hour ago";
+  if(h < 24) return Math.floor(h) + " hours ago";
+  if(d < 2)  return "A day ago";
+  if(d < 7)  return Math.floor(d) + " days ago";
+  if(w < 2)  return "A week ago";
+  if(w < 5)  return Math.floor(w) + " weeks ago";
+  if(mo < 2) return "A month ago";
+  if(mo < 12)return Math.floor(mo) + " months ago";
+  if(y < 2)  return "A year ago";
+  return Math.floor(y) + " years ago";
+}
+
+function ytId(url){
+  const u = clean(url); if(!u) return null;
+  try{
+    const x = new URL(u);
+    const h = x.hostname.replace(/^www\./,"");
+    if(h === "youtu.be") return x.pathname.split("/").filter(Boolean)[0] || null;
+    if(h.endsWith("youtube.com") || h.endsWith("youtube-nocookie.com")){
+      if(x.pathname === "/watch") return x.searchParams.get("v");
+      const parts = x.pathname.split("/").filter(Boolean);
+      if(parts[0] === "shorts" || parts[0] === "embed") return parts[1] || null;
+    }
+  }catch(e){}
+  return null;
+}
+function isYouTube(url){ return !!ytId(url); }
+
+function fileExt(name){ const m = /\.([a-z0-9]+)$/i.exec(name || ""); return m ? m[1].toLowerCase() : "bin"; }
+function randName(ext){
+  const id = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(16).slice(2));
+  return id + "." + ext;
+}
+async function uploadFile(file, folder){
+  const path = folder.replace(/\/$/,"") + "/" + randName(fileExt(file.name));
+  const { error } = await sb.storage.from(BUCKET).upload(path, file, {
+    cacheControl:"3600", upsert:false, contentType:file.type || undefined
+  });
+  if(error) throw error;
+  const { data } = sb.storage.from(BUCKET).getPublicUrl(path);
+  return { url:data.publicUrl, path };
+}
+async function removeUploaded(paths){
+  const list = (paths || []).filter(Boolean);
+  if(list.length){ try{ await sb.storage.from(BUCKET).remove(list); }catch(e){} }
+}
+
+function pillsHtml(tags, cap){
+  if(!tags.length) return "";
+  let shown = tags, extra = false;
+  if(cap && tags.length > cap){ shown = tags.slice(0, cap); extra = true; }
+  let html = shown.map(t => '<span class="pill">' + esc(t) + '</span>').join("");
+  if(extra) html += '<span class="pill">...</span>';
+  return html;
+}
+
+/* ===================== ROUTING ===================== */
+function showPage(name){
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  const el = $("page-" + name); if(el) el.classList.add("active");
+  document.querySelectorAll(".bn-btn").forEach(b => b.classList.toggle("active", b.dataset.page === name));
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll(".bn-btn").forEach(b =>
+  b.addEventListener("click", () => {
+    const page = b.dataset.page;
+    if(page === "create" && !editingId){ resetForm(); }
+    showPage(page);
+  }));
+
+function goHome(){ showPage("portfolio"); }
+$("logoHome").addEventListener("click", goHome);
+$("logoHome").addEventListener("keydown", e => { if(e.key === "Enter" || e.key === " ") goHome(); });
+
+/* ===================== PORTFOLIO ===================== */
+let POSTS = [];
+
+function coverHtml(post){
+  const vid = clean(post.video_url), yt = clean(post.youtube_url), img = clean(post.image_url);
+  if(vid){
+    return '<div class="card-media"><video muted loop playsinline preload="metadata" src="' + esc(vid)
+      + '" onerror="this.closest(\'.card-media\').style.display=\'none\'"></video><div class="card-overlay"></div></div>';
+  }
+  const id = ytId(yt);
+  if(id){
+    const thumb = "https://img.youtube.com/vi/" + id + "/hqdefault.jpg";
+    return '<div class="card-media"><img src="' + esc(thumb) + '" alt="" onerror="this.closest(\'.card-media\').style.display=\'none\'"><div class="card-overlay"></div></div>';
+  }
+  if(img){
+    return '<div class="card-media"><img src="' + esc(img) + '" alt="" onerror="this.closest(\'.card-media\').style.display=\'none\'"><div class="card-overlay"></div></div>';
+  }
+  return "";
+}
+
+function renderPosts(){
+  const m = $("masonry"); m.innerHTML = "";
+  if(!POSTS.length){ $("emptyNote").style.display = "block"; return; }
+  $("emptyNote").style.display = "none";
+
+  POSTS.forEach(post => {
+    const card = document.createElement("div");
+    card.className = "card";
+    const title = clean(post.title);
+    const date = relTime(post.created_at);
+    const tags = parseTags(post.tags);
+    let body = "";
+    if(title) body += '<p class="card-title">' + esc(title) + '</p>';
+    if(date)  body += '<p class="card-date">' + esc(date) + '</p>';
+    if(tags.length) body += '<div class="card-tags">' + pillsHtml(tags, 4) + '</div>';
+    card.innerHTML = coverHtml(post) + (body ? '<div class="card-body">' + body + '</div>' : "");
+
+    const vid = card.querySelector("video");
+    if(vid){
+      card.addEventListener("mouseenter", () => { vid.play().catch(()=>{}); });
+      card.addEventListener("mouseleave", () => { vid.pause(); try{ vid.currentTime = 0; }catch(e){} });
+    }
+    card.addEventListener("click", () => openModal(post));
+    m.appendChild(card);
+  });
+}
+
+async function loadPosts(){
+  const { data, error } = await sb.from("posts").select("*").order("created_at", { ascending:false });
+  if(error){ toast("Could not load posts."); console.error(error); POSTS = []; renderPosts(); return; }
+  POSTS = data || [];
+  renderPosts();
+}
+
+/* ===================== MODAL ===================== */
+let modalPost = null;
+
+function modalMediaHtml(post){
+  const vid = clean(post.video_url), yt = clean(post.youtube_url), img = clean(post.image_url);
+  if(vid){
+    return '<video controls playsinline src="' + esc(vid) + '" onerror="this.closest(\'.modal-media\').style.display=\'none\'"></video>';
+  }
+  const id = ytId(yt);
+  if(id){
+    return '<div class="yt-wrap"><iframe src="https://www.youtube.com/embed/' + esc(id)
+      + '" title="video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>';
+  }
+  if(img){
+    return '<img src="' + esc(img) + '" alt="" onerror="this.closest(\'.modal-media\').style.display=\'none\'">';
+  }
+  return "";
+}
+
+function openModal(post){
+  modalPost = post;
+  const media = $("modalMedia");
+  const mh = modalMediaHtml(post);
+  media.innerHTML = mh;
+  media.style.display = mh ? "block" : "none";
+
+  $("modalTitle").textContent = clean(post.title);
+
+  const author = clean(post.author);
+  $("modalAuthor").textContent = author ? "by " + author : "";
+  $("modalAuthor").style.display = author ? "block" : "none";
+
+  const rt = relTime(post.created_at);
+  const dateText = rt ? ("Posted " + rt.charAt(0).toLowerCase() + rt.slice(1)) : "";
+  $("modalDate").textContent = dateText;
+  $("modalDate").style.display = dateText ? "block" : "none";
+
+  const content = clean(post.content);
+  $("modalContent").textContent = content;
+  $("modalContent").style.display = content ? "block" : "none";
+
+  const prompt = clean(post.prompt);
+  $("modalPrompt").textContent = prompt;
+  $("modalPromptCard").style.display = prompt ? "block" : "none";
+
+  const tags = parseTags(post.tags);
+  $("modalTags").innerHTML = pillsHtml(tags, 0);
+  $("modalTags").style.display = tags.length ? "flex" : "none";
+
+  $("backdrop").classList.add("show");
+  document.body.style.overflow = "hidden";
+}
+function closeModal(){
+  $("backdrop").classList.remove("show");
+  document.body.style.overflow = "";
+  const v = $("modalMedia").querySelector("video"); if(v){ try{ v.pause(); }catch(e){} }
+  setTimeout(()=>{ $("modalMedia").innerHTML = ""; }, 240);
+  modalPost = null;
+}
+$("modalClose").addEventListener("click", closeModal);
+$("backdrop").addEventListener("click", e => { if(e.target === $("backdrop")) closeModal(); });
+document.addEventListener("keydown", e => { if(e.key === "Escape" && $("backdrop").classList.contains("show")) closeModal(); });
+
+$("modalEdit").addEventListener("click", () => { if(modalPost) startEdit(modalPost); });
+$("modalDelete").addEventListener("click", async () => {
+  if(!modalPost) return;
+  if(!confirm("Delete this post? This cannot be undone.")) return;
+  const { error } = await sb.from("posts").delete().eq("id", modalPost.id);
+  if(error){ toast("Delete failed."); console.error(error); return; }
+  toast("Post deleted."); closeModal(); await loadPosts();
+});
+
+/* ===================== PROFILE ===================== */
+let profileId = null;
+let pendingProfileImg = null;
+let pendingResume = null;
+
+$("btnImageUpload").addEventListener("click", () => $("profileImageInput").click());
+$("btnResumeUpload").addEventListener("click", () => $("resumeInput").click());
+
+$("profileImageInput").addEventListener("change", e => {
+  const f = e.target.files[0]; if(!f) return;
+  pendingProfileImg = f;
+  $("profileSquare").innerHTML = '<img src="' + URL.createObjectURL(f) + '" alt="profile preview">';
+});
+
+function renderResumePreview(url, isLocal){
+  const box = $("resumePreview"), openLine = $("resumeOpenLine");
+  box.innerHTML = ""; openLine.innerHTML = "";
+  if(!url) return;
+  const lower = url.split("?")[0].toLowerCase();
+  if(lower.endsWith(".pdf")){
+    box.innerHTML = '<iframe src="' + esc(url) + '" title="resume preview"></iframe>';
+  } else if(/\.(png|jpe?g|webp)$/.test(lower)){
+    box.innerHTML = '<img src="' + esc(url) + '" alt="resume preview">';
+  } else {
+    box.innerHTML = '<a class="link-line" href="' + esc(url) + '" target="_blank" rel="noopener">Open file</a>';
+  }
+  if(!isLocal){
+    openLine.innerHTML = '<a href="' + esc(url) + '" target="_blank" rel="noopener">Open in new tab</a>';
+  }
+}
+
+$("resumeInput").addEventListener("change", e => {
+  const f = e.target.files[0]; if(!f) return;
+  pendingResume = f;
+  const obj = URL.createObjectURL(f);
+  const box = $("resumePreview");
+  if(/\.pdf$/i.test(f.name)){
+    box.innerHTML = '<iframe src="' + obj + '" title="resume preview"></iframe>';
+  } else if(/\.(png|jpe?g|webp)$/i.test(f.name)){
+    box.innerHTML = '<img src="' + obj + '" alt="resume preview">';
+  } else {
+    box.innerHTML = '<span class="file-note">' + esc(f.name) + '</span>';
+  }
+  $("resumeOpenLine").innerHTML = "";
+});
+
+async function loadProfile(){
+  const { data, error } = await sb.from("profile").select("*").order("created_at", { ascending:true }).limit(1);
+  if(error){ console.error(error); return; }
+  const p = (data && data[0]) || null;
+  if(!p){ profileId = null; return; }
+  profileId = p.id;
+  $("pfName").value = p.name || "";
+  $("pfBio").value = p.bio || "";
+  $("pfInterests").value = p.interests || "";
+  if(p.profile_image_url){ $("profileSquare").innerHTML = '<img src="' + esc(p.profile_image_url) + '" alt="profile">'; }
+  if(p.resume_url){ renderResumePreview(p.resume_url, false); }
+}
+
+$("btnSaveProfile").addEventListener("click", async () => {
+  const btn = $("btnSaveProfile"); btn.disabled = true;
+  const uploaded = [];
+  try{
+    const row = {
+      name: clean($("pfName").value),
+      bio: clean($("pfBio").value),
+      interests: clean($("pfInterests").value)
+    };
+    if(pendingProfileImg){ const r = await uploadFile(pendingProfileImg, "profile/image"); uploaded.push(r.path); row.profile_image_url = r.url; }
+    if(pendingResume){ const r = await uploadFile(pendingResume, "resumes"); uploaded.push(r.path); row.resume_url = r.url; }
+    let res;
+    if(profileId){ res = await sb.from("profile").update(row).eq("id", profileId).select().single(); }
+    else { res = await sb.from("profile").insert(row).select().single(); }
+    if(res.error) throw res.error;
+    profileId = res.data.id;
+    pendingProfileImg = null; pendingResume = null;
+    if(res.data.resume_url) renderResumePreview(res.data.resume_url, false);
+    toast("Profile saved.");
+  }catch(err){
+    console.error(err);
+    await removeUploaded(uploaded);
+    toast("Save failed. Your inputs were kept.");
+  }finally{ btn.disabled = false; }
+});
+
+/* ===================== CREATE / EDIT ===================== */
+let editingId = null;
+
+$("btnImageFile").addEventListener("click", () => $("fImage").click());
+$("btnVideoFile").addEventListener("click", () => $("fVideo").click());
+$("fImage").addEventListener("change", e => { $("imageFileName").textContent = e.target.files[0] ? e.target.files[0].name : ""; });
+$("fVideo").addEventListener("change", e => { $("videoFileName").textContent = e.target.files[0] ? e.target.files[0].name : ""; });
+
+function resetForm(){
+  editingId = null;
+  $("fTitle").value = ""; $("fAuthor").value = ""; $("fContent").value = "";
+  $("fTags").value = ""; $("fVideoUrl").value = ""; $("fPrompt").value = "";
+  $("fImage").value = ""; $("fVideo").value = "";
+  $("imageFileName").textContent = ""; $("videoFileName").textContent = "";
+  $("editBanner").style.display = "none";
+  $("videoKeptNote").style.display = "none";
+  $("formHeading").textContent = "New Post";
+  $("btnSubmit").textContent = "Save";
+  $("btnCancelEdit").style.display = "none";
+  $("formError").style.display = "none";
+}
+
+function startEdit(post){
+  resetForm();
+  editingId = post.id;
+  $("fTitle").value = post.title || "";
+  $("fAuthor").value = post.author || "";
+  $("fContent").value = post.content || "";
+  $("fTags").value = post.tags || "";
+  $("fPrompt").value = post.prompt || "";
+  $("fVideoUrl").value = clean(post.youtube_url) || clean(post.video_url) || "";
+  $("videoKeptNote").style.display = clean(post.video_url) ? "block" : "none";
+  $("editBanner").style.display = "block";
+  $("formHeading").textContent = "Edit Post";
+  $("btnSubmit").textContent = "Update";
+  $("btnCancelEdit").style.display = "inline-flex";
+  closeModal();
+  showPage("create");
+}
+
+$("btnCancelEdit").addEventListener("click", () => { resetForm(); showPage("portfolio"); });
+
+$("btnSubmit").addEventListener("click", async () => {
+  const btn = $("btnSubmit"); btn.disabled = true;
+  $("formError").style.display = "none";
+  const uploaded = [];
+  try{
+    const title = clean($("fTitle").value);
+    if(!title) throw { _msg:"Title is required." };
+
+    const imageFile = $("fImage").files[0] || null;
+    const videoFile = $("fVideo").files[0] || null;
+    const urlVal = clean($("fVideoUrl").value);
+
+    const row = {
+      title,
+      author: clean($("fAuthor").value),
+      content: clean($("fContent").value),
+      prompt: clean($("fPrompt").value),
+      tags: parseTags($("fTags").value).join(", ")
+    };
+
+    if(imageFile){ const r = await uploadFile(imageFile, "images"); uploaded.push(r.path); row.image_url = r.url; }
+    else if(!editingId){ row.image_url = null; }
+
+    if(videoFile){
+      const r = await uploadFile(videoFile, "videos"); uploaded.push(r.path);
+      row.video_url = r.url; row.youtube_url = null;
+    } else if(urlVal){
+      if(isYouTube(urlVal)){ row.youtube_url = urlVal; row.video_url = null; }
+      else { row.video_url = urlVal; row.youtube_url = null; }
+    } else {
+      row.video_url = null; row.youtube_url = null;
+    }
+
+    let res;
+    if(editingId){ res = await sb.from("posts").update(row).eq("id", editingId).select().single(); }
+    else { res = await sb.from("posts").insert(row).select().single(); }
+    if(res.error) throw res.error;
+
+    resetForm();
+    await loadPosts();
+    showPage("portfolio");
+    toast("Saved.");
+  }catch(err){
+    console.error(err);
+    await removeUploaded(uploaded);
+    const msg = err && err._msg ? err._msg : "Save failed. Your inputs were kept.";
+    const fe = $("formError"); fe.textContent = msg; fe.style.display = "block";
+  }finally{ btn.disabled = false; }
+});
+
+/* ===================== INIT ===================== */
+(async function init(){
+  showPage("portfolio");
+  await loadProfile();
+  await loadPosts();
+})();
+</script>
+</body>
+</html>
